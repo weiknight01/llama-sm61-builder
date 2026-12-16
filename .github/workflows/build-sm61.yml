@@ -24,7 +24,7 @@ jobs:
 
       - name: 2. 克隆官方 llama.cpp 源码
         run: |
-          git clone https://github.com llama-src
+          git clone https://github.com/ggml-org/llama.cpp.git llama-src
           cd llama-src
           if ("${{ github.event.inputs.llama_commit }}" -ne "") {
             git checkout "${{ github.event.inputs.llama_commit }}"
