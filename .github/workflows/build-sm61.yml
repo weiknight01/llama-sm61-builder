@@ -47,31 +47,46 @@ jobs:
           cuda: '12.4.1'
           sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "curand", "curand_dev"]'
 
-      - name: 5. CMake 配置 (针对 sm_61 架构)
+      - name: 5. CMake 配置 (使用 Ninja 绕开 VS 2026 插件限制)
         run: |
+          # 初始化 VS 2026 的 x64 编译环境 (cl.exe / ninja.exe)
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -property installationPath
+          Import-Module "$vsPath\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vsPath -SkipAutomaticLocation -DevCmdArguments "-arch=x64 -host_arch=x64"
+
           cd llama-src
-          cmake -B build `
+          cmake -B build -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
             -DGGML_CUDA=ON `
             -DGGML_CUDA_FORCE_MMQ=ON `
             -DGGML_CUDA_FA_ALL_QUANTS=ON `
             -DCMAKE_CUDA_ARCHITECTURES="61" `
+            -DCMAKE_CUDA_FLAGS="-allow-unsupported-compiler" `
             -DBUILD_SHARED_LIBS=ON
         shell: pwsh
 
+
       - name: 6. 编译 Release 版本
         run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -property installationPath
+          Import-Module "$vsPath\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vsPath -SkipAutomaticLocation -DevCmdArguments "-arch=x64 -host_arch=x64"
+
           cd llama-src
-          cmake --build build --config Release -j 4
+          cmake --build build -j 4
         shell: pwsh
 
       - name: 7. 打包 EXE 与 CUDA 运行时 DLL
         run: |
           New-Item -ItemType Directory -Force -Path dist
-          Copy-Item "llama-src\build\bin\Release\*" -Destination "dist\" -Recurse
+          Copy-Item "llama-src\build\bin\*" -Destination "dist\" -Recurse
           Copy-Item "$env:CUDA_PATH\bin\cudart64_12.dll" -Destination "dist\"
           Copy-Item "$env:CUDA_PATH\bin\cublas64_12.dll" -Destination "dist\"
           Copy-Item "$env:CUDA_PATH\bin\cublasLt64_12.dll" -Destination "dist\"
         shell: pwsh
+
 
       - name: 8. 上传可下载的编译成品
         uses: actions/upload-artifact@v4
