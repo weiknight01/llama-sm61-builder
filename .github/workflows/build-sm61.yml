@@ -45,7 +45,7 @@ jobs:
         uses: Jimver/cuda-toolkit@v0.2.15
         with:
           cuda: '12.4.1'
-          sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "curand", "curand_dev"]'
+          sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "curand", "curand_dev","nvml_dev"]'
 
       - name: 5. CMake 配置 (使用 Ninja 绕开 VS 2026 插件限制)
         run: |
