@@ -1,1 +1,82 @@
+name: Auto Patch & Build llama.cpp (sm_61)
+
+on:
+  workflow_dispatch:
+    inputs:
+      llama_commit:
+        description: ''
+        required: false
+        default: ''
+  push:
+    paths:
+      - 'patches/**'
+      - '.github/workflows/build-sm61.yml'
+
+jobs:
+  build-windows-sm61:
+    runs-on: windows-latest
+
+    steps:
+      - name: 1. 拉取当前仓库（获取补丁文件）
+        uses: actions/checkout@v4
+        with:
+          path: builder
+
+      - name: 2. 克隆官方 llama.cpp 源码
+        run: |
+          git clone https://github.com llama-src
+          cd llama-src
+          if ("${{ github.event.inputs.llama_commit }}" -ne "") {
+            git checkout "${{ github.event.inputs.llama_commit }}"
+          }
+        shell: pwsh
+
+      - name: 3. 自动应用 sm_61 补丁
+        run: |
+          cd llama-src
+          # 自动遍历 builder/patches/ 下的所有 .patch 文件并打入源码
+          Get-ChildItem -Path "../builder/patches/*.patch" | ForEach-Object {
+            Write-Host "Applying patch: $($_.FullName)"
+            git apply --ignore-space-change --ignore-whitespace $_.FullName
+          }
+        shell: pwsh
+
+      - name: 4. 安装 CUDA 12.4.1
+        uses: Jimver/cuda-toolkit@v0.2.15
+        with:
+          cuda: '12.4.1'
+          sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "curand", "curand_dev"]'
+
+      - name: 5. CMake 配置 (针对 sm_61 架构)
+        run: |
+          cd llama-src
+          cmake -B build `
+            -DGGML_CUDA=ON `
+            -DGGML_CUDA_FORCE_MMQ=ON `
+            -DGGML_CUDA_FA_ALL_QUANTS=ON `
+            -DCMAKE_CUDA_ARCHITECTURES="61" `
+            -DBUILD_SHARED_LIBS=ON
+        shell: pwsh
+
+      - name: 6. 编译 Release 版本
+        run: |
+          cd llama-src
+          cmake --build build --config Release -j 4
+        shell: pwsh
+
+      - name: 7. 打包 EXE 与 CUDA 运行时 DLL
+        run: |
+          New-Item -ItemType Directory -Force -Path dist
+          Copy-Item "llama-src\build\bin\Release\*" -Destination "dist\" -Recurse
+          Copy-Item "$env:CUDA_PATH\bin\cudart64_12.dll" -Destination "dist\"
+          Copy-Item "$env:CUDA_PATH\bin\cublas64_12.dll" -Destination "dist\"
+          Copy-Item "$env:CUDA_PATH\bin\cublasLt64_12.dll" -Destination "dist\"
+        shell: pwsh
+
+      - name: 8. 上传可下载的编译成品
+        uses: actions/upload-artifact@v4
+        with:
+          name: llama-cpp-win-cuda12.4-sm61
+          path: dist/
+          retention-days: 30
 
