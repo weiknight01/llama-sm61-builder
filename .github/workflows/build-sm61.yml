@@ -14,7 +14,7 @@ on:
 
 jobs:
   build-windows-sm61:
-    runs-on: windows-latest
+    runs-on: windows-2022
 
     steps:
       - name: 1. 拉取当前仓库（获取补丁文件）
