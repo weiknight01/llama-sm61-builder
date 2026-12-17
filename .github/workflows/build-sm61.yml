@@ -63,6 +63,7 @@ jobs:
             -DGGML_CUDA_FA_ALL_QUANTS=ON `
             -DCMAKE_CUDA_ARCHITECTURES="61" `
             -DCMAKE_CUDA_FLAGS="-allow-unsupported-compiler" `
+            -DLLAMA_BUILD_TESTS=OFF `
             -DBUILD_SHARED_LIBS=ON
         shell: pwsh
 
